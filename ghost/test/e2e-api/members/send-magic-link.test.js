@@ -16,6 +16,7 @@ const { assertMatchSnapshot } = require('../../utils/assertions');
 const settingsCache = require('../../../core/shared/settings-cache');
 const settingsService = require('../../../core/server/services/settings');
 const DomainEvents = require('@tryghost/domain-events');
+const models = require('../../../core/server/models');
 const { anyErrorId, anyString } = matchers;
 
 let integrityToken, membersAgent, membersService;
@@ -613,6 +614,19 @@ describe('sendMagicLink', function () {
 
       assert.equal(member.email, email);
       assert.deepEqual(await membersWithEmail(email), [email]);
+    });
+
+    it('signs in a member saved with a padded email from a link with that email', async function () {
+      const email = 'padded-legacy@test.com';
+      const legacy = await models.Member.add({ email: `\u2003${email}`, email_disabled: false });
+      const link = await membersService.api.getMagicLink(`\u2003${email}`, 'signup');
+
+      const member = await membersService.api.getMemberDataFromMagicLinkToken(
+        new URL(link).searchParams.get('token'),
+      );
+
+      assert.equal(member.id, legacy.id);
+      assert.deepEqual(await membersWithEmail(email), [`\u2003${email}`]);
     });
 
     it('changes a member email to the trimmed email', async function () {

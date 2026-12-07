@@ -309,16 +309,20 @@ module.exports = function MembersAPI({
       type,
       giftToken,
     } = await getTokenDataFromMagicLinkToken(token, otcVerification);
-    // The member is saved with a trimmed email, which a token made before emails were trimmed
-    // can lack, and is read back with it below.
+    // Members are saved with trimmed emails, which a token made before trimming can lack.
     const email = typeof tokenEmail === 'string' ? tokenEmail.trim() : tokenEmail;
     if (!email) {
       return null;
     }
 
-    const member = oldEmail
-      ? await getMemberIdentityData(oldEmail)
-      : await getMemberIdentityData(email);
+    let member;
+    if (oldEmail) {
+      member = await getMemberIdentityData(oldEmail);
+    } else {
+      // A member saved with a padded email before trimming is found by the token's email first.
+      member = email === tokenEmail ? null : await getMemberIdentityData(tokenEmail);
+      member ??= await getMemberIdentityData(email);
+    }
 
     if (member) {
       if (oldEmail && (!type || type === 'updateEmail')) {

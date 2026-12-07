@@ -236,12 +236,13 @@ describe('MembersAPI', function () {
 
     it('signs in the member with the trimmed email', async function () {
       const existingMember = { id: 'member_1', email: 'jamie@example.com' };
+      MemberBREADService.prototype.read.onFirstCall().resolves(null);
       MemberBREADService.prototype.read.resolves(existingMember);
 
       const result = await membersAPI.getMemberDataFromMagicLinkToken('magic-token');
 
-      sinon.assert.alwaysCalledWithExactly(
-        MemberBREADService.prototype.read,
+      sinon.assert.calledWithExactly(
+        MemberBREADService.prototype.read.secondCall,
         { email: 'jamie@example.com' },
         { metafieldsFor: null },
       );
@@ -249,18 +250,34 @@ describe('MembersAPI', function () {
       assert.equal(result, existingMember);
     });
 
+    it('signs in a member saved with the padded email before emails were trimmed', async function () {
+      const legacyMember = { id: 'member_1', email: '\u2003jamie@example.com' };
+      MemberBREADService.prototype.read.resolves(legacyMember);
+
+      const result = await membersAPI.getMemberDataFromMagicLinkToken('magic-token');
+
+      sinon.assert.calledWithExactly(
+        MemberBREADService.prototype.read.firstCall,
+        { email: '\u2003jamie@example.com' },
+        { metafieldsFor: null },
+      );
+      sinon.assert.notCalled(MemberRepository.prototype.create);
+      assert.equal(result, legacyMember);
+    });
+
     it('creates the member with the trimmed email and reads it back', async function () {
       tokenData.type = 'signup';
       const createdMember = { id: 'member_2', email: 'jamie@example.com' };
       MemberBREADService.prototype.read.onFirstCall().resolves(null);
-      MemberBREADService.prototype.read.onSecondCall().resolves(createdMember);
+      MemberBREADService.prototype.read.onSecondCall().resolves(null);
+      MemberBREADService.prototype.read.onThirdCall().resolves(createdMember);
       MemberRepository.prototype.create.resolves(createdMember);
 
       const result = await membersAPI.getMemberDataFromMagicLinkToken('magic-token');
 
       assert.equal(MemberRepository.prototype.create.firstCall.args[0].email, 'jamie@example.com');
-      sinon.assert.alwaysCalledWithExactly(
-        MemberBREADService.prototype.read,
+      sinon.assert.calledWithExactly(
+        MemberBREADService.prototype.read.thirdCall,
         { email: 'jamie@example.com' },
         { metafieldsFor: null },
       );
